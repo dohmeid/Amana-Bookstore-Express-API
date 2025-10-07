@@ -1,37 +1,36 @@
-const express = require('express'); // Import the Express library
+const express = require('express');
+const fsPromises = require('fs').promises; //promises-based File System module
+const path = require('path');     //path module - used for handling file paths
+const morgan = require('morgan'); //morgan - the logging middleware
+
 const { books } = require('./data/books.json');
 const { reviews } = require('./data/reviews.json');
+const SECRET_API_KEY = "secret-api-key"; //mock api key
 
-const fsPromises = require('fs').promises; // Import the promises-based File System module
-const fs = require('fs'); // Import the standard File System module for streams
-const path = require('path'); // Import the path module for handling file paths
-const morgan = require('morgan'); // Import the Morgan logging middleware
+const app = express();    //initialize an Express application
+app.use(express.json());  //middleware to parse JSON bodies (needed for POST requests)
 
-
-const app = express(); // Initialize an Express application
-app.use(express.json()); // Middleware to parse JSON bodies. This is needed for POST requests.
-
-// Create a write stream to the log file in append mode
-const accessLogStream = fs.createWriteStream(path.join(__dirname, './logging/log.txt'), { flags: 'a' });
-app.use(morgan('combined', { stream: accessLogStream })); // Use Morgan to log all requests to the file
+//create a write stream to the log file in append mode
+const accessLogStream = require('fs').createWriteStream(path.join(__dirname, 'logging', 'log.txt'), { flags: 'a' });
+app.use(morgan('combined', { stream: accessLogStream })); //use Morgan to log all requests to the file
 
 
-//********************GET routes**************************/
+//********************GET ROUTES**************************/
 //0. Home route
 app.get("/", (request, response) => {
   response.json({ message: 'Welcome to the Amana Bookstore API!' });
 });
 
-//1. displaying all books in the catalogue
+//1. get all books
 app.get('/books', (request, response) => {
   response.json(books);
 });
 
-//3. displaying every book that was published between a date range
+//2. get every book that was published between a date range
 app.get(`/books/range`, (request, response) => {
   const { startDate, endDate } = request.query;
 
-  // validate that both query parameters are present
+  //validate that both query parameters are present
   if (!startDate || !endDate) {
     return response.status(400).json({ message: 'Please provide both startDate and endDate query parameters in YYYY-MM-DD format.' });
   }
@@ -39,11 +38,10 @@ app.get(`/books/range`, (request, response) => {
   const start = new Date(startDate);
   const end = new Date(endDate);
 
-  // Validate that the created dates are valid
+  //validate that the created dates are valid
   if (isNaN(start.getTime()) || isNaN(end.getTime())) {
     return response.status(400).json({ message: 'Invalid date format. Please use YYYY-MM-DD.' });
   }
-
 
   const filteredBooks = books.filter((book) => {
     const date = new Date(book.datePublished);
@@ -53,40 +51,40 @@ app.get(`/books/range`, (request, response) => {
   response.json(filteredBooks);
 });
 
-//4. Create a GET route to display the top 10 rated books (determined by multiplying the rating by the number of reviews)
+//3. get the top 10 rated books (determined by multiplying the rating by the number of reviews)
 app.get(`/books/top-rated`, (request, response) => {
-  const booksCopy = [...books];
+  const booksCopy = [...books]; //shallow copy to avoid modifying the original array
   const sortedBooks = booksCopy.sort((b1, b2) => {
-    return (b2.rating * b2.reviewCount) - (b1.rating * b1.reviewCount);
+    const score1 = (b1.rating || 0) * (b1.reviewCount || 0);
+    const score2 = (b2.rating || 0) * (b2.reviewCount || 0);
+    return score2 - score1;
   });
 
   const top10 = sortedBooks.slice(0, 10);
   response.json(top10);
 });
 
-//5. Create a GET route for displaying the books with the featured tag set to be true
+//4. get the books with the featured tag set to be true
 app.get(`/books/featured`, (request, response) => {
   const featuredBooks = books.filter(book => book.featured === true);
   response.json(featuredBooks);
 });
 
-//6. Create a GET route that allows the user to enter a book ID and receive a list of all reviews related to this book
+//5. get a list of all reviews related to a certain book
 app.get(`/books/:id/reviews`, (request, response) => {
   const { id } = request.params; // extract id from the URL parameters
-  const bookReviews = reviews.filter(review => review.bookId === id);
   const bookExists = books.some(book => book.id === id);
-  if (bookExists && bookReviews)
-    response.json(bookReviews);
-  else if (bookExists)
-    response.json({ message: `Book with id ${id} has no reviews.` });
-  else
-    response.status(404).json({ message: `Book with id ${id} not found.` });
+  if (!bookExists)
+    return response.status(404).json({ message: `Book with id ${id} not found.` });
+
+  const bookReviews = reviews.filter(review => review.bookId === id);
+  response.json(bookReviews);
 });
 
-//2. displaying a single book in the catalogue (specified by ID)
-//The colon : tells Express that id is a dynamic parameter that will be part of the URL.
+//6. get a single book by ID
 app.get(`/books/:id`, (request, response) => {
-  const { id } = request.params; // Extract id from the URL parameters
+  //note: the colon : tells Express that id is a dynamic parameter that will be part of the URL.
+  const { id } = request.params; // extract id from the URL parameters
   const book = books.find(book => book.id === id);
   if (book)
     response.json(book);
@@ -95,57 +93,53 @@ app.get(`/books/:id`, (request, response) => {
 });
 
 
-//********************POST routes**************************/
-
-//3.Bonus Challenge: Create a way to *restrict* who can make POST requests to only users you have designated as authenticated
 //********************Authentication Middleware**************************/
+//to restrict who can make POST requests to only users you have designated as authenticated
 const isAuthenticated = (request, response, next) => {
-  const apiKey = request.headers['authorization']; // Check for an 'authorization' header
-  const SECRET_API_KEY = "secret-api-key"; // In a real app, use environment variables!
+  const apiKey = request.headers['authorization']; //check 'authorization' header
 
-  if (apiKey && apiKey === SECRET_API_KEY) {
-    next(); // If the key is valid, proceed to the route handler
-  } else {
+  if (apiKey && apiKey === `Bearer ${SECRET_API_KEY}`)
+    next(); //if the key is valid, proceed to the route handler
+  else
     response.status(401).json({ message: 'Unauthorized. A valid API key is required.' });
-  }
 };
 
-// Helper function to asynchronously write data to a JSON file
+//helper function - to asynchronously write data to a JSON file
 const writeDataToFile = async (filePath, data) => {
   try {
-    // Asynchronously write the file. The 'null, 2' arguments format the JSON for readability.
-    //await fs.writeFile(filePath, JSON.stringify(data, null, 2));
+    //asynchronously write the file. The 'null, 2' arguments format the JSON for readability.
     await fsPromises.writeFile(filePath, JSON.stringify(data, null, 2));
   } catch (error) {
-    // Log the error and re-throw it to be caught by the route handler
     console.error('Error writing to file:', error);
     throw error;
   }
 };
 
-//1.Create a POST route that allows you to send a new book into the catalogue. You can test this using a free program like [Postman](https://www.postman.com)
+
+//********************POST routes**************************/
+//1. add a new book
 app.post(`/books`, isAuthenticated, async (request, response) => {
   const { title, author, description, price, isbn, datePublished,
     pages, language, publisher, rating, reviewCount, inStock, featured } = request.body;
 
   try {
-    // Basic validation
     if (!title || !author || !datePublished) {
       return response.status(400).json({ message: 'Missing required fields: title, author, datePublished.' });
     }
 
     const newBook = {
-      id: `book-${Date.now()}-${Math.random()}`,// Simple unique ID generation
+      id: `${Date.now()}`,
       title, author, description, price, isbn, datePublished, pages, language, publisher,
       rating: rating || 0,
       reviewCount: reviewCount || 0,
-      inStock: inStock ?? false, // Use nullish coalescing for better boolean handling
-      featured: featured ?? false,
+      inStock: inStock,
+      featured: featured,
     };
 
     books.push(newBook);
-    // Asynchronously write the updated books array back to the file
-    await writeDataToFile('./app/data/books.json', { books });
+    //write the updated books array back to the file
+    const booksPath = path.join(__dirname, 'data', 'books.json');
+    await writeDataToFile(booksPath, { books });
 
     response.status(201).json(newBook);
   } catch (error) {
@@ -153,38 +147,37 @@ app.post(`/books`, isAuthenticated, async (request, response) => {
   }
 });
 
-
-//2.Create a POST route that allows you to send a new review into the catalogue
+//2. add a new review 
 app.post(`/books/:id/reviews`, isAuthenticated, async (request, response) => {
   const { id: bookIdParam } = request.params;
   const { author, rating, title, comment, timestamp, verified } = request.body;
 
   try {
-    // Check if the book exists using the ID from the URL parameter
     const bookExists = books.some(book => book.id === bookIdParam);
+
     if (!bookExists) {
       return response.status(404).json({ message: `Book with id ${bookIdParam} not found.` });
     }
 
-    // Basic validation
     if (typeof rating !== 'number' || !comment) {
       return response.status(400).json({ message: 'Missing required fields: rating (must be a number), comment.' });
     }
 
     const newReview = {
-      id: `review-${Date.now()}-${Math.random()}`,// Simple unique ID generation
-      bookId: bookIdParam, // Use the ID from the URL parameter
+      id: `${Date.now()}`,
+      bookId: bookIdParam,
       author,
       rating,
       title,
       comment,
-      timestamp: timestamp || new Date().toISOString(), // Default to current time
+      timestamp: timestamp || new Date().toISOString(), //default to current time
       verified: verified ?? false,
     };
 
     reviews.push(newReview);
-    // Asynchronously write the updated reviews array back to the file
-    await writeDataToFile('./app/data/reviews.json', { reviews });
+
+    const reviewsPath = path.join(__dirname, 'data', 'reviews.json');
+    await writeDataToFile(reviewsPath, { reviews });
 
     response.status(201).json(newReview);
   } catch (error) {
@@ -193,13 +186,10 @@ app.post(`/books/:id/reviews`, isAuthenticated, async (request, response) => {
 });
 
 
-
-
-
-
+//******************************************************/
 // Handle 404 errors (any other route)
 app.use((request, response) => {
-  response.status(404).json({ error: 'Not Found', message: 'The requested resource could not be found.' });
+  response.status(404).json({ message: 'Error: Not Found. The requested resource could not be found on this server.' });
 });
 
 // Define the port the server will listen on
