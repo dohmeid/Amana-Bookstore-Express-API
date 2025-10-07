@@ -109,6 +109,26 @@
       "comment": "Great integration of geophysics with climate science. The plate tectonics chapters are well-written and current.",
       "timestamp": "2024-03-08T11:40:00Z",
       "verified": true
+    },
+    {
+      "id": "review-1759859158554-0.9064783538919121",
+      "bookId": "3",
+      "author": "Doha Review",
+      "rating": 4.5,
+      "title": "this is my review",
+      "comment": "good book",
+      "timestamp": "2025-10-07T17:45:58.554Z",
+      "verified": false
+    },
+    {
+      "id": "review-1759863802312-0.39208965308574184",
+      "bookId": "3",
+      "author": "Doha Review",
+      "rating": 2,
+      "title": "this is my review",
+      "comment": "bad book",
+      "timestamp": "2025-10-07T19:03:22.312Z",
+      "verified": false
     }
   ]
 }
