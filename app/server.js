@@ -26,6 +26,6 @@ app.use((request, response) => {
 
 // Define the port the server will listen on
 const PORT = process.env.PORT || 3000; // Use the environment variable PORT or default to 3000
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server is running on http://localhost:${PORT}`); // Log a message when the server starts
 });
