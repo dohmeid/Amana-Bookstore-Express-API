@@ -86,16 +86,10 @@ Amana-Bookstore-Express-API/
 
 ---
 
-## 💡 Future Enhancements
+## 🛠️ Project Deployment
 
-- **Full CRUD**: Implement `PUT` and `DELETE` operations for books and reviews.
-- **Database Integration**: Migrate from JSON files to a robust database like MongoDB or PostgreSQL.
-- **Robust Authentication**: Flesh out the `isAuthenticated` middleware with a real authentication strategy (e.g., JWT).
-- **API Documentation**: Generate and host API documentation using tools like Swagger or Postman.
-- **Testing**: Add a testing framework (like Jest or Mocha) for unit and integration tests.
-- **Deployment**: Containerize the application with Docker and configure for production deployment.
+This project was deployed using Railway
 
----
 
 ## License
 
